@@ -40,6 +40,16 @@ window.addEventListener('resize', scheduleUpdate);
 window.addEventListener('pageshow', scheduleUpdate);
 markCurrent();
 
+// Fetch the requested shirt and photo before the scroll reaches that row.
+for (const link of links) {
+  const warm = () => {
+    const model = document.getElementById(link.hash.slice(1));
+    for (const image of model.querySelectorAll('img[loading="lazy"]')) image.loading = 'eager';
+  };
+  link.addEventListener('pointerdown', warm, {once:true, passive:true});
+  link.addEventListener('click', warm, {once:true});
+}
+
 // Keep the same point of the print in view as the magnification changes.
 function magnify(value, focus) {
   const w = canvas.clientWidth, h = canvas.clientHeight;
