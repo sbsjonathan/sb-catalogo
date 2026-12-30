@@ -16,6 +16,57 @@ let current;
 let zoom = 1;
 let drag;
 
+const palette = [
+  ['green', 'Verde', '#205447'],
+  ['marsala', 'Marsala', '#763348'],
+  ['offwhite', 'Off-white', '#e5decc']
+];
+function addColors(model) {
+  const number = model.dataset.modelo;
+  const color = model.querySelector('.color');
+  const original = color.textContent;
+  const base = model.style.getPropertyValue('--cor').trim();
+  const options = [...palette];
+  if (!options.some(([, , value]) => value === base)) options.unshift(['', original, base]);
+  const picker = document.createElement('select');
+  picker.setAttribute('aria-label', 'Cor da camiseta ' + number);
+  for (const [key, name, hex] of options) picker.add(new Option(name, key, hex === base, hex === base));
+  const name = document.createElement('span');
+  name.textContent = picker.selectedOptions[0].text;
+  color.replaceChildren(name, picker);
+  const images = [...model.querySelectorAll('.stage img, .thumb img')];
+  const labels = images.map(img => img.alt);
+  let ticket = 0;
+  picker.addEventListener('change', async () => {
+    const seq = ++ticket;
+    const [key, label, hex] = options[picker.selectedIndex];
+    const stem = 'previas/' + number + (key ? '-' + key : '');
+    const urls = [stem + '-2d.webp', stem + '-real.webp'];
+    color.setAttribute('aria-busy', 'true');
+    try {
+      await Promise.all(urls.map(src => {
+        const img = new Image();
+        img.src = src;
+        return img.decode();
+      }));
+      if (seq !== ticket) return;
+      model.style.setProperty('--cor', hex);
+      name.textContent = label;
+      images.forEach((img, i) => {
+        img.src = urls[i % 2];
+        img.alt = labels[i].replace(original.toLowerCase(), label.toLowerCase());
+      });
+      if (dialog.open && current === model) showView(model.querySelector('input:checked').value);
+    } catch {
+      if (seq !== ticket) return;
+      picker.selectedIndex = options.findIndex(([, text]) => text === name.textContent);
+      alert('Não foi possível carregar a cor. Confira a conexão e tente novamente.');
+    } finally {
+      if (seq === ticket) color.removeAttribute('aria-busy');
+    }
+  });
+}
+
 function markCurrent() {
   const line = header.offsetHeight + (innerHeight - header.offsetHeight) * 0.36;
   const atEnd = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
@@ -88,6 +139,7 @@ window.addEventListener('resize', () => {
 });
 
 for (const model of models) {
+  addColors(model);
   const stage = model.querySelector('.stage');
   const title = model.querySelector('h2').textContent;
   const describe = () => {

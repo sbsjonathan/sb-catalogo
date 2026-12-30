@@ -60,6 +60,15 @@ h2{font-size:clamp(38px,4.2vw,56px);font-weight:530;line-height:1.07;letter-spac
 .title h2{margin:10px 0 12px}
 .title .color{display:flex;align-items:center;gap:9px;font-weight:450;letter-spacing:-.012em;color:var(--muted);font-size:15px}
 .color:before{content:"";border:1px solid #15292026;width:14px;height:14px;background:var(--cor);border-radius:50%}
+.title .color:has(select){position:relative;width:max-content;background:white;color:var(--ink);border:1px solid #cbd3cc;border-radius:24px;padding:9px 15px;cursor:pointer}
+.color select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font:16px DM,system-ui,sans-serif}
+.color:has(select):after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:translateY(-2px) rotate(45deg);margin-left:4px}
+.color:has(:focus-visible){outline:3px solid #187959;outline-offset:3px}
+.color[aria-busy=true]{opacity:.65}
+@media(max-width:800px){
+  .title .color:has(select){margin:-9px 0;padding:7px 12px}
+  .color select{top:-5px;height:calc(100% + 10px)}
+}
 .stage{
   grid-area:stage;align-self:center;position:relative;isolation:isolate;
   background:radial-gradient(ellipse at 49% 44%,#fff9,transparent 75%),var(--bay);
