@@ -17,9 +17,17 @@ let zoom = 1;
 let drag;
 
 const palette = [
+  ['black', 'Preto', '#202123'],
   ['green', 'Verde', '#205447'],
   ['marsala', 'Marsala', '#763348'],
   ['offwhite', 'Off-white', '#e5decc']
+];
+const inks = [
+  ['auto', 'Automática', ''],
+  ['original', 'Original', ''],
+  ['black', 'Preta', '#171719'],
+  ['white', 'Branca', '#ffffff'],
+  ...palette.slice(1)
 ];
 function addColors(model) {
   const number = model.dataset.modelo;
@@ -28,21 +36,55 @@ function addColors(model) {
   const base = model.style.getPropertyValue('--cor').trim();
   const options = [...palette];
   if (!options.some(([, , value]) => value === base)) options.unshift(['', original, base]);
-  const picker = document.createElement('select');
-  picker.setAttribute('aria-label', 'Cor da camiseta ' + number);
-  for (const [key, name, hex] of options) picker.add(new Option(name, key, hex === base, hex === base));
-  const name = document.createElement('span');
-  name.textContent = picker.selectedOptions[0].text;
-  color.replaceChildren(name, picker);
+  const controls = document.createElement('div');
+  controls.className = 'colors';
+  color.replaceWith(controls);
+  function control(label, list, initial) {
+    const field = document.createElement('label');
+    field.textContent = label;
+    const box = document.createElement('span');
+    box.className = 'color';
+    const name = document.createElement('span');
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', 'Cor da ' + label.toLowerCase() + ' ' + number);
+    for (const [key, text] of list) select.add(new Option(text, key, key === initial, key === initial));
+    box.append(name, select);
+    field.append(box);
+    controls.append(field);
+    return {box, name, select};
+  }
+  const fabric = control('Camiseta', options, options.find(opt => opt[2] === base)[0]);
+  const logo = control('Logo', inks, 'auto');
+  const picker = fabric.select;
+  const ink = logo.select;
   const images = [...model.querySelectorAll('.stage img, .thumb img')];
   const labels = images.map(img => img.alt);
   let ticket = 0;
-  picker.addEventListener('change', async () => {
+  let previous = [picker.value, ink.value];
+  function display() {
+    const [, label, hex] = options[picker.selectedIndex];
+    const [key, text, tint] = inks[ink.selectedIndex];
+    const dark = number === '02';
+    const light = picker.value === 'offwhite';
+    const automatic = dark === light ? 'original' : light ? 'black' : 'white';
+    const applied = key === 'auto' ? automatic : key;
+    const sample = inks.find(entry => entry[0] === applied)[2] || (dark ? '#000' : '#fff');
+    fabric.name.textContent = label;
+    model.style.setProperty('--cor', hex);
+    logo.name.textContent = text;
+    logo.box.style.setProperty('--cor', tint || sample);
+    return applied;
+  }
+  display();
+  async function update() {
     const seq = ++ticket;
-    const [key, label, hex] = options[picker.selectedIndex];
-    const stem = 'previas/' + number + (key ? '-' + key : '');
+    const [key, label] = options[picker.selectedIndex];
+    const before = previous;
+    const applied = display();
+    const stem = 'previas/' + number + (key ? '-' + key : '') +
+      (applied === 'original' ? '' : '-tinta-' + applied);
     const urls = [stem + '-2d.webp', stem + '-real.webp'];
-    color.setAttribute('aria-busy', 'true');
+    controls.setAttribute('aria-busy', 'true');
     try {
       await Promise.all(urls.map(src => {
         const img = new Image();
@@ -50,21 +92,23 @@ function addColors(model) {
         return img.decode();
       }));
       if (seq !== ticket) return;
-      model.style.setProperty('--cor', hex);
-      name.textContent = label;
+      previous = [picker.value,ink.value];
       images.forEach((img, i) => {
         img.src = urls[i % 2];
-        img.alt = labels[i].replace(original.toLowerCase(), label.toLowerCase());
+        img.alt = labels[i].replace(original.toLowerCase(), label.toLowerCase()).replace('Maçã preta', 'Maçã');
       });
       if (dialog.open && current === model) showView(model.querySelector('input:checked').value);
     } catch {
       if (seq !== ticket) return;
-      picker.selectedIndex = options.findIndex(([, text]) => text === name.textContent);
+      [picker.value, ink.value] = before;
+      display();
       alert('Não foi possível carregar a cor. Confira a conexão e tente novamente.');
     } finally {
-      if (seq === ticket) color.removeAttribute('aria-busy');
+      if (seq === ticket) controls.removeAttribute('aria-busy');
     }
-  });
+  }
+  picker.addEventListener('change', update);
+  ink.addEventListener('change', update);
 }
 
 function markCurrent() {
